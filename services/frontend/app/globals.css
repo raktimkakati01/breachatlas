@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
-/* BreachAtlas theme — warm near-black, cream ink, one restrained accent. */
+/* BreachAtlas — a cartographic instrument for reading breaches.
+   Warm near-black ground, cream ink, and a two-colour semantic:
+   amber = how it happened (attack), verdigris = what would have stopped it. */
 @theme {
   --color-bg: #13120e;
   --color-surface: #191813;
@@ -9,6 +11,15 @@
   --color-faint: #6b6559;
   --color-line: #262420;
   --color-line-strong: #332f28;
+
+  /* How it happened — the attack side. */
+  --color-amber: #cba35c;
+  --color-amber-dim: #7e663a;
+  /* What would have stopped it — the control/defense side (aged map verdigris). */
+  --color-jade: #7fa093;
+  --color-jade-dim: #4d6158;
+
+  /* Back-compat alias — existing components still read --color-accent. */
   --color-accent: #cba35c;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -29,20 +40,53 @@ body {
 
 /* Thin, quiet focus ring for keyboard users. */
 :focus-visible {
-  outline: 1px solid var(--color-accent);
+  outline: 1px solid var(--color-amber);
   outline-offset: 2px;
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+  background: color-mix(in oklab, var(--color-amber) 35%, transparent);
 }
 
-/* Corner registration marks, used on the hero frame. */
-.reg-mark::before,
-.reg-mark::after {
-  content: "+";
+/* --- Cartographic graticule: a faint survey grid behind the chart. --- */
+.graticule {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-line-strong) 90%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-line-strong) 90%, transparent) 1px, transparent 1px);
+  background-size: 58px 58px;
+  background-position: center;
+  -webkit-mask-image: radial-gradient(ellipse 82% 78% at 50% 45%, #000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 82% 78% at 50% 45%, #000 45%, transparent 100%);
+}
+
+/* Corner registration crosses — frames a region like a surveyed plate. */
+.plate {
+  position: relative;
+}
+.plate::before,
+.plate::after {
+  content: "";
   position: absolute;
-  color: var(--color-faint);
-  font-size: 14px;
-  line-height: 1;
+  width: 9px;
+  height: 9px;
+  border-color: var(--color-line-strong);
+  border-style: solid;
+  pointer-events: none;
+}
+.plate::before {
+  top: 10px;
+  left: 10px;
+  border-width: 1px 0 0 1px;
+}
+.plate::after {
+  bottom: 10px;
+  right: 10px;
+  border-width: 0 1px 1px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
 }

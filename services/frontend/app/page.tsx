@@ -7,56 +7,51 @@ import { useUI } from "@/components/UIProvider";
 import { fmt } from "@/lib/format";
 import type { Stats } from "@/lib/api";
 
-function Stat({ label, value, mono = true }: { label: string; value: string; mono?: boolean }) {
+const ATTACK = "var(--color-amber)";
+const CONTROL = "var(--color-jade)";
+
+function Headline() {
   return (
-    <div className="flex flex-col gap-1">
-      <span className="font-mono text-[10px] uppercase tracking-widest text-faint">{label}</span>
-      <span className={`${mono ? "font-mono" : ""} text-xl text-ink tabular-nums`}>{value}</span>
-    </div>
+    <h1 className="text-[1.65rem] leading-[1.15] tracking-tight text-ink sm:text-[1.4rem]">
+      Every breach is a line from{" "}
+      <span style={{ color: ATTACK }}>how it happened</span> to{" "}
+      <span style={{ color: CONTROL }}>what would have stopped it</span>.
+    </h1>
   );
 }
 
-function StatGrid({ stats, className = "" }: { stats: Stats; className?: string }) {
+// One data-driven sentence instead of a grid of numbers.
+function Readout({ stats }: { stats: Stats | null }) {
+  if (!stats) return <p className="mt-3 text-sm text-faint">Reading the atlas…</p>;
   return (
-    <div className={`grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-3 ${className}`}>
-      <Stat label="breaches" value={fmt(stats.breaches_tracked)} />
-      <Stat label="records exposed" value={fmt(stats.records_exposed)} />
-      <Stat label="countries" value={fmt(stats.countries)} />
-      <Stat label="organizations" value={fmt(stats.organizations)} />
-      <Stat label="undisclosed cause" value={`${stats.pct_undisclosed_root_cause}%`} />
-      <Stat
-        label="top missing control"
-        value={stats.most_common_missing_control ?? "—"}
-        mono={false}
-      />
-    </div>
+    <p className="mt-3 max-w-prose text-sm leading-relaxed text-muted">
+      {fmt(stats.breaches_tracked)} breaches, {fmt(stats.records_exposed)} records exposed.
+      The control missing most often is{" "}
+      <span className="text-ink" style={{ borderBottom: `1px solid ${CONTROL}` }}>
+        {stats.most_common_missing_control ?? "—"}
+      </span>
+      . In {stats.pct_undisclosed_root_cause}% of cases the root cause was never disclosed.
+    </p>
   );
 }
 
-function HeroCopy({ stats, onSearch }: { stats: Stats | null; onSearch: () => void }) {
+// A quiet instrument readout — aligned figures, hairline-separated, no cards.
+function Figures({ stats }: { stats: Stats }) {
+  const items: [string, string][] = [
+    ["breaches", fmt(stats.breaches_tracked)],
+    ["records", fmt(stats.records_exposed)],
+    ["organizations", fmt(stats.organizations)],
+    ["countries", fmt(stats.countries)],
+  ];
   return (
-    <div className="max-w-md">
-      <h1 className="text-2xl leading-snug text-ink lg:text-xl">
-        Every breach, mapped to how it happened — and what would have stopped it.
-      </h1>
-      <p className="mt-3 text-sm leading-relaxed text-muted">
-        {stats
-          ? `${fmt(stats.breaches_tracked)} breaches tracked across ${stats.countries} ${
-              stats.countries === 1 ? "country" : "countries"
-            }. Open one to see the attack path and the controls that would have blocked it.`
-          : "Loading…"}
-      </p>
-      <p className="mt-3 text-sm">
-        <span className="text-faint">Open a breach to trace it, or </span>
-        <button
-          onClick={onSearch}
-          className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-accent"
-        >
-          search breaches
-        </button>
-        <span className="text-faint"> (⌘K).</span>
-      </p>
-    </div>
+    <dl className="grid grid-cols-2 gap-x-8 gap-y-4 sm:flex sm:gap-0 sm:divide-x sm:divide-line">
+      {items.map(([label, value]) => (
+        <div key={label} className="flex flex-col gap-1 sm:px-5 sm:first:pl-0">
+          <dd className="font-mono text-lg tabular-nums text-ink">{value}</dd>
+          <dt className="text-[11px] text-faint">{label}</dt>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -66,35 +61,69 @@ export default function Home() {
 
   const empty = (
     <p className="font-mono text-xs text-faint">
-      {error ? `API unreachable: ${error}` : "loading the map…"}
+      {error ? `Can't reach the API — ${error}` : "plotting the atlas…"}
+    </p>
+  );
+
+  const searchLine = (
+    <p className="mt-4 text-sm text-faint">
+      Hover a line to trace it, open a breach to read it, or{" "}
+      <button
+        onClick={openPalette}
+        className="text-ink underline decoration-line-strong underline-offset-4 hover:decoration-[var(--color-amber)]"
+      >
+        search the atlas
+      </button>{" "}
+      (⌘K).
     </p>
   );
 
   return (
     <main>
-      {/* --- Desktop: cinematic map centrepiece with hero overlaid at the bottom --- */}
+      {/* --- Desktop: the map as a surveyed plate, hero anchored below. --- */}
       <section className="relative hidden min-h-[calc(100vh-57px)] overflow-hidden lg:block">
-        <div className="absolute inset-0 flex items-center justify-center px-6 pb-56 pt-6">
-          {breaches.length > 0 ? <BreachMap breaches={breaches} maxBreaches={14} /> : empty}
+        <div className="plate absolute inset-0 flex items-center justify-center px-8 pb-60 pt-8">
+          <div className="graticule pointer-events-none absolute inset-0" aria-hidden />
+          <div className="relative w-full max-w-5xl">
+            {breaches.length > 0 ? <BreachMap breaches={breaches} maxBreaches={14} /> : empty}
+          </div>
         </div>
-        <div className="absolute inset-x-0 bottom-0 border-t border-line bg-bg/80 px-5 py-6 backdrop-blur-[2px]">
-          <div className="flex flex-row items-end justify-between gap-8">
-            <HeroCopy stats={stats} onSearch={openPalette} />
-            {stats && <StatGrid stats={stats} />}
+
+        <div className="absolute inset-x-0 bottom-0 border-t border-line bg-bg/85 px-8 py-7 backdrop-blur-[2px]">
+          <div className="flex items-end justify-between gap-10">
+            <div className="max-w-xl">
+              <Headline />
+              <Readout stats={stats} />
+              {searchLine}
+            </div>
+            {stats && <Figures stats={stats} />}
           </div>
         </div>
       </section>
 
-      {/* --- Mobile / tablet: stacked, with a tappable list instead of the wide map --- */}
+      {/* --- Mobile / tablet: stacked, tappable list instead of the wide chart. --- */}
       <section className="mx-auto max-w-2xl px-5 py-8 lg:hidden">
-        <HeroCopy stats={stats} onSearch={openPalette} />
-        {stats && <StatGrid stats={stats} className="mt-8" />}
+        <Headline />
+        <Readout stats={stats} />
+        {stats && (
+          <div className="mt-6">
+            <Figures stats={stats} />
+          </div>
+        )}
+        {searchLine}
 
-        <h2 className="mt-10 font-mono text-[11px] uppercase tracking-widest text-faint">
-          Breaches
-        </h2>
+        <div className="mt-10 flex items-center gap-3 text-[13px] text-faint">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: ATTACK }} /> attack
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full" style={{ background: CONTROL }} /> control
+          </span>
+        </div>
         {breaches.length > 0 ? (
-          <BreachList breaches={breaches} />
+          <div className="mt-3">
+            <BreachList breaches={breaches} />
+          </div>
         ) : (
           <div className="mt-4">{empty}</div>
         )}

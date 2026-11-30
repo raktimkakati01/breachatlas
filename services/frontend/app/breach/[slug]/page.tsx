@@ -135,11 +135,18 @@ export default function BreachPage({ params }: { params: Promise<{ slug: string 
                   href={`/control/${c.control.slug}`}
                   className="flex items-center justify-between gap-4 py-3 hover:text-ink"
                 >
-                  <span className="min-w-0">
-                    <span className="block text-sm text-ink">{c.control.name}</span>
-                    <span className="block font-mono text-[11px] text-faint">
-                      {relationshipLabel(c.relationship_type)}
-                      {c.control.cis_control_id ? ` · CIS ${c.control.cis_control_id}` : ""}
+                  <span className="flex min-w-0 items-start gap-3">
+                    <span
+                      className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{ background: "var(--color-jade)" }}
+                      aria-hidden
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm text-ink">{c.control.name}</span>
+                      <span className="block font-mono text-[11px] text-faint">
+                        {relationshipLabel(c.relationship_type)}
+                        {c.control.cis_control_id ? ` · CIS ${c.control.cis_control_id}` : ""}
+                      </span>
                     </span>
                   </span>
                   <span className="shrink-0 font-mono text-xs text-faint">→</span>
