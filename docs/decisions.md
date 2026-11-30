@@ -367,6 +367,31 @@ requirement) — not locked to GitHub Actions.
 
 ---
 
+## ADR-0017 — A vulnerable-demo branch to prove the gates actually block
+
+**Date:** 2026-11-27 · **Status:** Accepted · **Phase:** 11
+
+The whole security pipeline is only credible if it *stops* bad code, so the
+`vulnerable-demo` branch plants known-bad code/config/deps and opens a **DO NOT
+MERGE** PR ([#13](https://github.com/raktimkakati01/breachatlas/pull/13)) to
+`main`. CI fails; `main` never contains any of it. Full write-up in
+`docs/vulnerable-demo.md`.
+
+- **Planted & blocked:** Semgrep (command/SQL injection, MD5, `eval`), Checkov
+  (public S3 + `0.0.0.0/0` SG), and pip-audit + Trivy fs + Trivy image (an old
+  `requests` with CVEs). **Five independent gates** block the merge.
+- **Honest finding, kept in the record:** the planted *hardcoded placeholder*
+  token slipped past gitleaks and Semgrep, because secret scanners match
+  credential-*shaped* strings (entropy / provider formats), not arbitrary
+  assignments. A real secret would be caught — and push protection (Phase 9)
+  would block the push before CI ran. The lesson — defense in depth, and know
+  each tool's blind spots — is more valuable than a staged "everything's red,"
+  so the demo is documented as-is rather than tuned to catch everything.
+- **Isolation:** the vulnerable code lives only on the branch; the PR stays open
+  as the artifact and is never merged.
+
+---
+
 ## Source terms-of-use / licensing notes
 
 **Reference datasets (Phase 2):**
