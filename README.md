@@ -4,9 +4,53 @@
 >
 > Other sites show *what leaked*. BreachAtlas shows *why it happened* and *what would have stopped it*.
 
-This is a public portfolio project. The full README (architecture diagram, data-source
-provenance model, pipeline-stage rationale, deploy/destroy guides) is written in **Phase 12**.
-This stub covers how to run Phase 1 locally.
+A full-stack **DevSecOps portfolio project**, built end to end: a hardened FastAPI backend, an
+SSRF-isolated ingestion pipeline, a Next.js frontend, Terraform infrastructure, and a security
+CI/CD pipeline with SAST, SCA, DAST, IaC scanning, SBOMs, and signed images.
+
+## Architecture
+
+```
+  Anonymous users                               Operators (authenticated)
+        │                                                 │
+   ┌────▼─────┐      read-only      ┌──────────┐    ┌─────▼──────┐
+   │ Frontend │────────────────────▶│  Public  │    │   Admin    │  sessions · roles · MFA
+   │ Next.js  │                     │   API    │    │  /admin    │  review workflow
+   └──────────┘                     │ FastAPI  │    └─────┬──────┘
+                                    └────┬─────┘          │ writes (behind review)
+                                         │  SELECT        │
+                                    ┌────▼────────────────▼────┐
+                                    │        PostgreSQL        │
+                                    └────▲─────────────────────┘
+                                         │ write
+                               ┌─────────┴─────────┐
+                               │  Worker (ingest)  │──┐ schedule
+                               └─────────┬─────────┘  │
+                                         │ 8001       │  ATT&CK · CIS v8 · CISA KEV
+                               ┌─────────▼─────────┐  │
+                               │ Fetcher (SSRF-    │  │  ✗ NO route to the database
+                               │ hardened, isolated)│─┼────────────▶ untrusted public URLs
+                               └───────────────────┘  │
+     ─────────────────────────────────────────────────────────────────────────────
+     CI/CD gates: gitleaks · Semgrep · pip-audit · npm audit · Trivy (fs+image) ·
+     Hadolint · Checkov · OWASP ZAP (DAST) · Syft (SBOM) · Cosign (signing)
+     Infra (IaC): VPC · ECS Fargate · RDS · ALB · ECR · KMS · least-privilege IAM
+```
+
+## Security at a glance
+
+| Layer | What's in place |
+|---|---|
+| **App** | ORM-only queries, Pydantic validation, strict CSP + security headers, per-IP rate limiting, read-only public API |
+| **AuthN/Z** | Argon2id, server-side sessions (httpOnly), TOTP MFA, roles, append-only audit log, review-before-publish |
+| **Ingestion** | SSRF-hardened fetcher, network-isolated from the DB, `defusedxml`, size/time caps, "never guess" provenance |
+| **CI/CD** | SAST, SCA, secret scanning + push protection, IaC scan, DAST, SBOMs, keyless image signing — fail on HIGH/CRITICAL |
+| **Infra** | Private subnets, KMS encryption, security-group isolation, secrets in Secrets Manager, OIDC deploys (no stored keys) |
+
+Deep dives: **[threat model](docs/threat-model.md)** · **[decisions / ADRs](docs/decisions.md)** ·
+**[security scanning](docs/security-scanning.md)** · **[DAST](docs/dast.md)** ·
+**[supply chain](docs/supply-chain.md)** · **[vulnerable-demo (proof the gates work)](docs/vulnerable-demo.md)** ·
+**[interview notes](docs/interview-notes.md)**
 
 ---
 
@@ -137,16 +181,60 @@ All five Phase 4 connectors are complete; a live news-RSS feed list is configure
 Every push/PR runs `.github/workflows/ci.yml` — least-privilege jobs, pinned actions, fail on
 HIGH/CRITICAL, SARIF to GitHub code scanning:
 
-**gitleaks** (secrets) · **Semgrep** (SAST) · **pip-audit + Trivy fs** (SCA) · **Hadolint**
-(Dockerfiles) · **Trivy image** (containers) · **Syft** (SBOM) · **pytest** (incl. SSRF + admin-authz
-tests). Pre-commit hooks mirror the fast checks locally. Checkov (Terraform) and npm audit (frontend)
-jobs are added in Phases 7 and 6.
+**gitleaks** (secrets) · **Semgrep** (SAST) · **pip-audit + Trivy fs + npm audit** (SCA) ·
+**Hadolint** (Dockerfiles) · **Trivy image** (containers) · **Checkov** (Terraform IaC) · **Syft**
+(SBOM) · **pytest** (incl. SSRF + admin-authz tests). A separate workflow runs **OWASP ZAP** (DAST)
+against the live API, and the manual deploy signs images with **Cosign** (keyless). Pre-commit hooks
+mirror the fast checks locally.
 
 Full stage table + false-positive policy: [`docs/security-scanning.md`](docs/security-scanning.md).
 
 ```bash
 pipx install pre-commit && pre-commit install   # local hooks
 ```
+
+### Frontend (Phase 6)
+
+A **Next.js + Tailwind** app (`services/frontend`) that reads the public API and renders an
+interactive map: each breach is a line from *how it happened* (ATT&CK techniques, in amber) to
+*what would have stopped it* (CIS controls, in verdigris). Breach and control pages, a `⌘K` search
+palette, magnitude-scaled nodes, and a responsive mobile layout.
+
+```bash
+cd services/frontend && npm install && npm run dev   # http://localhost:3000
+```
+
+### Infrastructure as code (Phase 7)
+
+`infra/terraform` describes the full AWS stack — VPC across 2 AZs, ECS Fargate, RDS PostgreSQL,
+ALB, ECR, one KMS key, least-privilege IAM — with the SSRF network isolation enforced by security
+groups. It's a **$0 artifact**: nothing is applied, no state is committed, and it validates +
+passes Checkov (0 failed, documented skips) with no AWS account. See
+[`infra/terraform/README.md`](infra/terraform/README.md).
+
+### DAST + deploy (Phase 8)
+
+`.github/workflows/dast.yml` stands the API up and runs **OWASP ZAP** against the live OpenAPI
+(0 failures across the active checks). `deploy.yml` is a manual, OIDC-gated delivery pipeline
+(build → push → Cosign sign → `terraform apply`) that never runs automatically. See
+[`docs/dast.md`](docs/dast.md).
+
+### Supply chain + repo hardening (Phase 9)
+
+Dependabot (Python, npm, Actions, Docker), `npm audit` in CI, **Cosign** keyless signing, and
+repo settings (secret scanning + push protection, Dependabot alerts, private vulnerability
+reporting). See [`docs/supply-chain.md`](docs/supply-chain.md).
+
+### Portable pipeline (Phase 10)
+
+A declarative [`Jenkinsfile`](Jenkinsfile) mirrors the same security gates for a Jenkins shop —
+every tool in its pinned container, so the pipeline isn't locked to GitHub Actions.
+
+### Proof the gates work (Phase 11)
+
+The `vulnerable-demo` branch plants real issues and opens a DO-NOT-MERGE PR; CI blocks it with five
+independent gates. The write-up is honest about what *didn't* get caught, too — see
+[`docs/vulnerable-demo.md`](docs/vulnerable-demo.md).
 
 ## Repository layout
 
@@ -156,9 +244,11 @@ services/worker      Ingestion scheduler                                        
 services/fetcher     SSRF-isolated URL fetcher                                    (Phase 4)
 services/frontend    Next.js + Tailwind UI                                        (Phase 6)
 data/reference       MITRE ATT&CK / CIS Controls v8 / CISA KEV                    (Phase 2)
-infra/terraform      AWS infrastructure                                           (Phase 7)
-.github/workflows    CI/CD security pipeline                                      (Phase 5)
-docs/                Decisions, threat model, interview notes
+infra/terraform      AWS infrastructure (Terraform)                               (Phase 7)
+.github/workflows    ci.yml (gates) · dast.yml (ZAP) · deploy.yml (OIDC CD)       (Phases 5/8)
+Jenkinsfile          the same gates, mirrored for Jenkins                         (Phase 10)
+docs/                decisions (ADRs), threat model, security scanning, DAST,
+                     supply chain, vulnerable-demo, interview notes
 ```
 
 ## License

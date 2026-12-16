@@ -439,6 +439,28 @@ job is **310 passed / 0 failed / 16 skipped**, and the gate has never been red o
 
 ---
 
+## ADR-0018 — Phase 12: portfolio docs + pre-public review
+
+**Date:** 2026-11-27 · **Status:** Accepted · **Phase:** 12
+
+The final phase makes the project legible to a reader (and defensible in an interview) and
+confirms it is safe to be public.
+
+- **README** rewritten from a Phase-1 stub into a full portfolio front page: architecture diagram,
+  a "security at a glance" table, run instructions, and a section per phase (1–11) with links.
+- **Threat model** (`docs/threat-model.md`) — assets, trust boundaries, STRIDE-by-component
+  threats + mitigations (pointing at the code/config), and the explicitly accepted risks. The
+  recurring principle: defense in depth; no single control trusted alone.
+- **Interview notes** (`docs/interview-notes.md`) — the 60-second pitch, Q&A for architecture /
+  security / DevOps / trade-offs, and the real debugging stories (the Starlette CVEs, the
+  localhost-vs-127.0.0.1 CORS hang, the Checkov Python-version mismatch).
+- **Pre-public secret/PII sweep** — confirmed no work email anywhere in the tree or git history,
+  no hardcoded secrets, and no personal name / phone / personal email beyond the public GitHub
+  handle. Only two committers: the owner and `dependabot[bot]`; no AI attribution on any commit.
+- The deliberately vulnerable code stays isolated on the `vulnerable-demo` branch; `main` is clean.
+
+---
+
 ## Source terms-of-use / licensing notes
 
 **Reference datasets (Phase 2):**
