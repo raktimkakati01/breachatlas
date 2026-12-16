@@ -10,51 +10,51 @@ from __future__ import annotations
 import enum
 
 
-class ConfirmationStatus(str, enum.Enum):
+class ConfirmationStatus(enum.StrEnum):
     confirmed = "confirmed"
     denied = "denied"
     unconfirmed = "unconfirmed"
 
 
-class RootCauseStatus(str, enum.Enum):
+class RootCauseStatus(enum.StrEnum):
     # Defaults to `undisclosed` — we never guess a root cause.
     disclosed = "disclosed"
     undisclosed = "undisclosed"
 
 
-class AttackPhase(str, enum.Enum):
+class AttackPhase(enum.StrEnum):
     initial_access = "initial_access"
     escalation_movement = "escalation_movement"
     exfiltration = "exfiltration"
     impact = "impact"
 
 
-class ConfidenceLabel(str, enum.Enum):
+class ConfidenceLabel(enum.StrEnum):
     confirmed = "confirmed"  # official source
     reported = "reported"  # credible news
     analysis = "analysis"  # our own assessment
     undisclosed = "undisclosed"  # not stated by any source
 
 
-class SourceType(str, enum.Enum):
+class SourceType(enum.StrEnum):
     official = "official"  # the breached org's own disclosure
     regulator = "regulator"  # SEC, ICO, HHS OCR, state AG, etc.
     filing = "filing"  # a formal filing (e.g. SEC 8-K)
     news = "news"  # credible news reporting
 
 
-class ControlRelationship(str, enum.Enum):
+class ControlRelationship(enum.StrEnum):
     would_have_prevented = "would_have_prevented"
     would_have_limited = "would_have_limited"
 
 
-class UserRole(str, enum.Enum):
+class UserRole(enum.StrEnum):
     editor = "editor"  # create/edit draft breaches, submit to review
     reviewer = "reviewer"  # review the queue: approve, request changes, publish
     admin = "admin"  # all of the above + user management + audit log
 
 
-class ReviewStatus(str, enum.Enum):
+class ReviewStatus(enum.StrEnum):
     draft = "draft"
     in_review = "in_review"
     changes_requested = "changes_requested"
