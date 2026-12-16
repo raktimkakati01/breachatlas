@@ -279,7 +279,7 @@ someone deliberately runs `terraform apply`. Everything that proves it is correc
   secret, decrypt with *only this stack's* key) and empty per-service task roles, ready to grant
   scoped runtime perms without widening the execution role.
 - **Checkov gate (Phase-7 CI activation):** the `iac-scan` job runs Checkov on the Terraform and
-  uploads SARIF. The config is **260 passed / 0 failed / 8 skipped**; every skip is an inline
+  uploads SARIF. The config is **310 passed / 0 failed / 16 skipped**; every skip is an inline
   `checkov:skip` with a stated reason (single-AZ, deletion-protection-off and no final snapshot so
   the portfolio stack stays destroyable; Performance Insights off for cost; ALB:80 open only to
   redirect to HTTPS; the KMS root-admin statement that prevents key lockout; and the ALB-logs
@@ -338,8 +338,9 @@ Phase 9 hardens what goes into the artifacts and proves who built them.
   pipeline. See `docs/supply-chain.md`.
 - **Repo hardening** (applied via `gh` on `raktimkakati01/breachatlas`): secret scanning + push
   protection, Dependabot alerts, and private vulnerability reporting (`SECURITY.md`) + `CODEOWNERS`.
-  Branch protection on `main` is documented as optional and left off, so direct pushes stay convenient
-  on a solo repo — a deliberate convenience-vs-rigor call, not an oversight.
+  Branch protection on `main` was initially left off so direct pushes stayed convenient on a solo
+  repo — a deliberate convenience-vs-rigor call. **Superseded by ADR-0018**, which turns it on
+  while keeping direct pushes working.
 
 ---
 
@@ -389,6 +390,52 @@ MERGE** PR ([#13](https://github.com/raktimkakati01/breachatlas/pull/13)) to
   so the demo is documented as-is rather than tuned to catch everything.
 - **Isolation:** the vulnerable code lives only on the branch; the PR stays open
   as the artifact and is never merged.
+
+---
+
+## ADR-0018 — Branch protection on `main`, and triaging the Checkov alert backlog
+
+**Date:** 2026-12-16 · **Status:** Accepted · **Phase:** 12
+
+Two loose ends from the GitHub repo surface, closed together.
+
+**Branch protection is now on** (repository ruleset "Protect main", reversing the
+convenience call in ADR-0015). The ruleset blocks **force-pushes** and **deletion** of the
+default branch and requires the **13 `ci.yml` status checks** to pass: tests + ruff,
+gitleaks, Semgrep, Checkov, Trivy fs, npm audit, pip-audit, Hadolint x2, Trivy image x2, and
+Syft SBOM x2.
+
+- **Repository admins keep an `always` bypass**, so solo direct pushes to `main` still work.
+  Required status checks otherwise block direct pushes too, which would force a pull request
+  for every one-line change. The rules still apply to the PR path and to anyone else.
+- **DAST is deliberately *not* a required check.** `dast.yml` triggers on push to `main`, a
+  weekly cron, and manual dispatch — never on `pull_request`. Requiring it would leave every
+  PR waiting on a check that is never going to report.
+- **No required reviews**, for the same solo-repo reason. A second pair of eyes is the one
+  control a single maintainer cannot give themselves; worth adding the moment anyone else
+  commits.
+
+**The 16 Checkov code-scanning alerts are dismissed as accepted risk, not fixed.** Every one
+of them is an inline `checkov:skip` that Checkov itself already reports as passing — the CI
+job is **310 passed / 0 failed / 16 skipped**, and the gate has never been red on `main`.
+
+- **Why they showed as open alerts at all:** Checkov's SARIF *does* mark each skipped result
+  with a proper SARIF 2.1.0 `suppressions` entry (`kind: inSource`) carrying the author's
+  justification. GitHub code scanning ignores that property on third-party SARIF uploads and
+  raises each one as an open alert anyway. So the Security tab read "16" while the scanner
+  read "0 failed" — a tool-integration gap, not a finding.
+- **The fix is dismissal with a reason**, applied via the code-scanning API: each alert is
+  closed as *won't fix* with its inline justification as the dismissal comment, so the
+  rationale lives in the alert as well as in the Terraform. Dismissals persist across
+  re-uploads, and a genuinely new Checkov finding will still raise a fresh open alert.
+- **Nothing was suppressed to make a number go green.** The 16 fall into three groups:
+  *platform constraints* (ALB log delivery cannot write to a CMK-encrypted bucket; a KMS key
+  policy must scope to `"*"` = the key itself; access logging on the access-log bucket would
+  recurse), *architecture* (ALB→task traffic is HTTP inside the private VPC because TLS
+  terminates at the ALB; port 80 is open only to serve an HTTPS redirect), and *deliberate
+  portfolio-vs-production deltas* (single-AZ, deletion protection off, no Performance
+  Insights, no WAF, no cross-region replication, no Secrets Manager rotation Lambda) that
+  ADR-0013 already lists as the flags a real deployment flips.
 
 ---
 

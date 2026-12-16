@@ -65,7 +65,7 @@ terraform validate
 checkov -d . --framework terraform
 ```
 
-Current Checkov result: **260 passed, 0 failed, 8 skipped** — every skip is an
+Current Checkov result: **310 passed, 0 failed, 16 skipped** — every skip is an
 inline `checkov:skip` comment that states why (see `ADR-0013` in
 `docs/decisions.md`). The same scan runs in CI as the `iac-scan` job.
 
