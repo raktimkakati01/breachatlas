@@ -10,7 +10,13 @@ WORKDIR /app
 # hadolint ignore=DL3005
 RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
 
-RUN groupadd --system app && useradd --system --gid app --home /app app
+# Create an unprivileged user to run the app. The ids are pinned so the image
+# does not depend on whatever the base's useradd happens to allocate: a host
+# that bind-mounts a volume, or a Kubernetes runAsUser check, needs a number it
+# can predict, and `USER app` alone leaves the runtime to resolve a name that
+# may not exist outside the container.
+RUN groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid 10001 --home /app app
 
 COPY requirements.txt .
 # Install the dependencies, then drop pip in the same layer so it leaves no
@@ -25,7 +31,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
 
 COPY . .
 
-USER app
+USER 10001:10001
 EXPOSE 8001
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]
