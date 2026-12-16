@@ -1,0 +1,25 @@
+# Keep the build context to what the image actually needs. Without this, a local
+# virtualenv or cache is copied straight into the published image — which both
+# bloats it and drags in whatever CVEs those packages carry, as a stray
+# services/backend/.venv (Python 3.12, vulnerable protobuf) did.
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Secrets and local state never belong in an image layer.
+.env
+.env.*
+*.db
+*.sqlite3
+
+.git/
+.gitignore
+Dockerfile
+.dockerignore
