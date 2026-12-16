@@ -15,3 +15,7 @@ httpx==0.28.1
 APScheduler==3.10.4
 beautifulsoup4==4.12.3
 defusedxml==0.7.1
+
+# INSECURE DEMO — vulnerable-demo branch only. An old requests with known CVEs
+# (e.g. CVE-2018-18074) so pip-audit / Trivy flag it. DO NOT MERGE.
+requests==2.19.1
