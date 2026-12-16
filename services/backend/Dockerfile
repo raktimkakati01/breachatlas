@@ -13,17 +13,16 @@ RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
 # Create an unprivileged user to run the app.
 RUN groupadd --system app && useradd --system --gid app --home /app app
 
-# Install dependencies first for better layer caching.
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Drop pip from the runtime image: nothing installs packages at run time, so it
-# is pure attack surface. It also removes a false positive — pip vendors a
-# CycloneDX SBOM (pip/_vendor/bom.cdx.json) advertising setuptools 70.3.0, and
-# Trivy reads that SBOM and reports CVE-2025-47273 against it. No setuptools is
-# actually installed in this image (the slim base ships none), so the finding
-# cannot be fixed by upgrading anything; the stale metadata has to go.
-RUN pip uninstall --yes pip
+# Install the dependencies, then drop pip in the same layer so it leaves no
+# trace in the image. Nothing installs packages at run time, so pip is pure
+# attack surface — and it vendors a CycloneDX SBOM (pip/_vendor/bom.cdx.json)
+# advertising setuptools 70.3.0, which Trivy reads and reports as
+# CVE-2025-47273. No setuptools is actually installed here (the slim base ships
+# none), so that finding cannot be fixed by upgrading anything; the stale
+# metadata has to go with pip.
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip uninstall --yes pip
 
 # Copy application code.
 COPY . .
