@@ -1,7 +1,7 @@
 # Runtime dependencies (pinned). Supported Python: 3.11–3.12.
-fastapi==0.165.2
-starlette==1.10.0
-uvicorn[standard]==0.56.0
+fastapi==0.168.4
+starlette==1.11.2
+uvicorn[standard]==0.58.0
 sqlalchemy==2.1.10
 pydantic==2.14.4
 pydantic-settings==2.16.4
@@ -9,9 +9,9 @@ psycopg[binary]==3.3.10
 alembic==1.20.1
 slowapi==0.1.10
 argon2-cffi==25.1.0
-pyotp==2.12.4
+pyotp==2.12.5
 email-validator==2.4.0
 httpx==0.29.0
-APScheduler==3.11.3
+APScheduler==3.11.4
 beautifulsoup4==4.15.0
 defusedxml==0.7.1
